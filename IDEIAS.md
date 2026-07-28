@@ -1,0 +1,18 @@
+
+- automatizaçao para bater ponto no trabalho usando o site do tangerido/solides
+- requer um usuário e senha e cliar no botao "bater ponto", ou seja precisa utilizar um browser
+- precisa ser automático e integrado com o telegram.
+- eu mando um comando no telegram, e ele agenda o ponto de início, entrada e saída de almoço e fim de expediente.
+- os pontos precisam de uma variação aleatória para simular um uso normal.
+- também preciso de notificacoes no telegram de quando foi executado e também cancelamento quando eu mandar o comando.
+- eu quero rodar isso em container dentro do meu raspberry pi na qual vou subir via docekr compose
+- Detectar na página quando tiver erro de registro
+- agendar os 4 horários do dia e nao executar agendamentos duplicados
+- permitir configuracao do usuário, senha e intervalo da variação
+- cada horário precisa da sua variação independente
+- exemplo de comandos: `/start`, `/stop`, `/status`, `/schedule`, `/cancel`, `/ping` e `/help`
+- exemplo de notificacoes: agendamento criado, ponto registrado, erro no login, erro ao bater ponto, cancelamento, container iniciado, Raspberry reiniciado
+- pipeline para preparar o container docker e publicar na minha conta pessoal dockerhub.
+- container nao pode ter nada que seja privado/pessoal. Tudo deve ser passado por parâmetro
+- Tenho grafana rodando no meu ambiente, talvez algo para registro e histórico seria interessante
+- Persistência para caso de reinicializacoes do rasberry
