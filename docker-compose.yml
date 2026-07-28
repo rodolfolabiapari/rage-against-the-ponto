@@ -1,0 +1,11 @@
+services:
+  ponto-bot:
+    build: .
+    container_name: ponto-bot
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    env_file:
+      - .env
+    environment:
+      - TZ=America/Sao_Paulo

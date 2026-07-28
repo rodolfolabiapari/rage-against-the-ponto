@@ -1,0 +1,17 @@
+[project]
+name = "ponto-bot"
+version = "0.1.0"
+description = "Automacao de registro de ponto via Telegram"
+requires-python = ">=3.12"
+dependencies = [
+    "python-telegram-bot[job-queue]>=21.0",
+    "playwright>=1.40",
+    "aiosqlite>=0.19",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.backends._legacy._Backend"
+
+[tool.setuptools.packages.find]
+where = ["ponto_bot"]

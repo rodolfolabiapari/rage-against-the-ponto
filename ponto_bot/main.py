@@ -1,0 +1,57 @@
+import asyncio
+import logging
+
+from telegram.ext import Application, CommandHandler
+
+from ponto_bot.config import config
+from ponto_bot import db as db_module
+from ponto_bot.notifier import notify
+from ponto_bot.scheduler.engine import Engine
+from ponto_bot.bot.commands import (
+    comando_agendar,
+    comando_cancelar,
+    comando_ajuda,
+    comando_status,
+    executar_batida_wrapper,
+)
+
+logging.basicConfig(
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    level=logging.INFO,
+)
+log = logging.getLogger(__name__)
+
+
+async def post_init(app: Application):
+    await db_module.init_db()
+    await notify.start()
+    log.info("Notifier iniciado")
+
+    engine = Engine(db_module, notify, executar_batida_wrapper)
+    app.bot_data["engine"] = engine
+
+    await engine.carregar_pendentes()
+    log.info("Batidas pendentes carregadas")
+
+    await notify.send("🤖 Bot iniciado")
+
+
+def main():
+    app = (
+        Application.builder()
+        .token(config.TELEGRAM_BOT_TOKEN)
+        .post_init(post_init)
+        .build()
+    )
+
+    app.add_handler(CommandHandler("agendar", comando_agendar))
+    app.add_handler(CommandHandler("status", comando_status))
+    app.add_handler(CommandHandler("cancelar", comando_cancelar))
+    app.add_handler(CommandHandler(["help", "ajuda", "start"], comando_ajuda))
+
+    log.info("Iniciando polling...")
+    app.run_polling(allowed_updates=["message"])
+
+
+if __name__ == "__main__":
+    main()

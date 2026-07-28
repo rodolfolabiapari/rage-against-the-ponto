@@ -1,0 +1,9 @@
+.git/
+.gitignore
+*.md
+site/
+.gitignore
+__pycache__/
+*.pyc
+.env
+data/
