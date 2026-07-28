@@ -52,10 +52,23 @@ Copie `env.example` para `.env` e preencha:
 
 ### Telegram
 
+1. Abra o Telegram e procure por [@BotFather](https://t.me/BotFather)
+2. Envie `/newbot` e siga as instruções para criar um novo bot
+3. BotFather retornará um token no formato `123456789:ABCdefGHIjklmNOPqrSTUvWXyz`
+4. Defina `TELEGRAM_BOT_TOKEN` com esse valor
+
+Para descobrir o `TELEGRAM_CHAT_ID`:
+
+1. Inicie uma conversa com o seu bot (clique em "Iniciar" ou envie `/start`)
+2. Faça uma requisição para: `https://api.telegram.org/bot<SEU_TOKEN>/getUpdates`
+3. Envie uma mensagem qualquer para o bot
+4. Atualize a URL — o `chat.id` aparece no JSON retornado (ex: `123456789`)
+5. Defina `TELEGRAM_CHAT_ID` com esse número
+
 | Variável | Descrição |
 |---|---|
-| `TELEGRAM_BOT_TOKEN` | Token do bot gerado pelo @BotFather |
-| `TELEGRAM_CHAT_ID` | ID do chat que receberá as notificações |
+| `TELEGRAM_BOT_TOKEN` | Token do bot (de @BotFather) |
+| `TELEGRAM_CHAT_ID` | ID numérico do seu chat com o bot |
 
 ### Horários base
 
