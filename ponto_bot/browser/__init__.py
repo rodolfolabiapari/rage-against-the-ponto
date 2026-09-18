@@ -1,0 +1,1 @@
+from ponto_bot.browser.tangerino import executar_batida, SELECTORS

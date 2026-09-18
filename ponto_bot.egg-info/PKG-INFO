@@ -1,0 +1,8 @@
+Metadata-Version: 2.4
+Name: ponto-bot
+Version: 0.1.0
+Summary: Automacao de registro de ponto via Telegram
+Requires-Python: >=3.12
+Requires-Dist: python-telegram-bot[job-queue]>=21.0
+Requires-Dist: playwright>=1.40
+Requires-Dist: aiosqlite>=0.19
