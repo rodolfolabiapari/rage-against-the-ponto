@@ -26,9 +26,11 @@ Cada batida faz login separado no site, clica em "Registrar" + "Registra Ponto" 
 
 | Comando | Efeito |
 |---|---|
-| `/agendar` | Agenda as 4 batidas do dia com variação aleatória |
+| `/agendar` | Agenda as 4 batidas do dia com variação aleatória (apenas 1x por dia) |
+| `/bater` | Executa uma batida agora e responde o resultado do site |
 | `/status` | Mostra as batidas do dia com status (⏳ pendente, ✅ executada, ❌ falha, ⚠️ perdida) |
 | `/cancelar` | Cancela todas as batidas pendentes do dia |
+| `/ping` | Testa se o bot está online (responde "pong") |
 | `/help` | Lista os comandos |
 
 ## Requisitos
@@ -101,10 +103,43 @@ pip install -e .
 python -m ponto_bot.main
 ```
 
+### Dry-run (não bate ponto)
+
+Percorre o fluxo do site até o POST e bloqueia a requisição de registro. Serve para validar credencial, dispositivo e se a conta exige foto/CPF/captcha sem gerar ponto:
+
+```bash
+cp env.example .env   # preencher as credenciais
+python -m ponto_bot.diagnostico
+```
+
+Para registrar de verdade pela linha de comando (equivale ao `/bater`):
+
+```bash
+python -m ponto_bot.diagnostico --real
+```
+
 Playwright instala o Chromium na primeira execução via Dockerfile. Localmente, execute também:
 
 ```bash
 playwright install chromium
+```
+
+### Setup do ambiente de desenvolvimento
+
+```bash
+# (opcional) criar virtualenv
+python -m venv .venv
+source .venv/bin/activate
+
+# instalar o pacote em modo editável
+pip install -e .
+
+# instalar o Chromium para Playwright
+playwright install chromium
+
+# configurar variáveis de ambiente
+cp env.example .env
+# editar .env com suas credenciais reais
 ```
 
 ## Docker
@@ -146,6 +181,35 @@ docker run -d --restart unless-stopped --env-file .env -v ./data:/data --name po
 | Falha | ❌ Falha ao registrar: ... |
 | Batida perdida | ⚠️ Container ficou offline e perdeu batidas |
 | `/cancelar` | ❌ Agendamentos cancelados |
+
+## Solução de problemas
+
+### Bot não responde no Telegram
+- Verifique se `TELEGRAM_BOT_TOKEN` está correto
+- Confirme que `TELEGRAM_CHAT_ID` é o ID numérico do seu chat (não o username)
+- Veja os logs: `docker compose logs -f`
+
+### `/agendar` retorna "Já existe um agendamento para hoje"
+- Apenas 1 agendamento por dia é permitido. Use `/cancelar` antes de refazer.
+
+### Captcha ou autorização de dispositivo
+- Se o site exibir captcha ou pedir autorização de dispositivo, o bot retorna falha com mensagem clara. Resolva manualmente no site e tente novamente.
+
+### Erro de permissão do Playwright
+- No container, o Chromium precisa de `--no-sandbox`. O Dockerfile já configura isso.
+- Localmente, instale as dependências: `playwright install-deps chromium`
+
+### Como criar o bot no Telegram
+1. Abra o Telegram e procure [@BotFather](https://t.me/BotFather)
+2. Envie `/newbot` e escolha um nome
+3. BotFather retorna o token — defina como `TELEGRAM_BOT_TOKEN`
+4. Envie uma mensagem para o seu bot
+5. Acesse `https://api.telegram.org/bot<TOKEN>/getUpdates` no navegador
+6. O `chat.id` aparece no JSON — defina como `TELEGRAM_CHAT_ID`
+
+## Testes
+
+O projeto não possui testes automatizados (v2). Para validar o módulo browser offline, use `site/Bater Ponto.html` como fixture — os seletores CSS do Tangerino estão preservados.
 
 ## Arquitetura
 

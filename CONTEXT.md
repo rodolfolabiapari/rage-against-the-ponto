@@ -10,12 +10,16 @@ _Avoid_: ponto, registro, clock-in
 Types: Entrada, Saída Almoço, Retorno Almoço, Saída.
 
 **Agendamento**:
-Ato de criar as 4 Batidas do dia via comando `/agendar`. Cada Batida recebe um horário exato (hora base + Variação sorteada) e fica pendente até ser executada ou cancelada.
+Ato de criar as 4 Batidas do dia via comando `/agendar`. Cada Batida recebe um horário exato (hora base + Variação sorteada) e fica pendente até ser executada ou cancelada. Existe no máximo 1 Agendamento por dia — chamadas subsequentes são recusadas até que o atual seja cancelado.
 _Avoid_: schedule, programação
 
 **Variação**:
 Deslocamento aleatório em minutos (±N), simétrico, sorteado no momento do Agendamento. Cada tipo de Batida tem sua própria faixa de Variação configurada.
 _Avoid_: randomização, jitter
+
+**Cancelamento**:
+Remoção de todas as Batidas pendentes do Agendamento do dia via comando `/cancelar`. Batidas já executadas ou perdidas não são afetadas.
+_Avoid_: parar, deletar, stop
 
 **Execução**:
 Ato de realizar uma Batida — login no site + clique no botão. Resulta em Sucesso ou Falha.

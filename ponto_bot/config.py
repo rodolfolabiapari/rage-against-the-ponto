@@ -1,10 +1,18 @@
 import os
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _flag(nome: str, default: str = "0") -> bool:
+    return os.environ.get(nome, default).strip().lower() in {"1", "true", "yes", "on"}
+
 
 class Config:
     SITE_CODIGO_EMPREGADOR: str = os.environ["SITE_CODIGO_EMPREGADOR"]
     SITE_PIN: str = os.environ["SITE_PIN"]
-    SITE_CPF: str | None = os.environ.get("SITE_CPF")
+    SITE_CPF: str | None = os.environ.get("SITE_CPF") or None
 
     TELEGRAM_BOT_TOKEN: str = os.environ["TELEGRAM_BOT_TOKEN"]
     TELEGRAM_CHAT_ID: int = int(os.environ["TELEGRAM_CHAT_ID"])
@@ -19,9 +27,16 @@ class Config:
     VARIACAO_RETORNO_ALMOCO: int = int(os.environ.get("VARIACAO_RETORNO_ALMOCO", "3"))
     VARIACAO_SAIDA: int = int(os.environ.get("VARIACAO_SAIDA", "5"))
 
-    SITE_URL: str = "https://app.tangerino.com.br/Tangerino/pages/baterPonto/wicket:pageMapName/wicket-0"
+    SITE_URL: str = os.environ.get(
+        "SITE_URL",
+        "https://app.tangerino.com.br/Tangerino/pages/baterPonto/wicket:pageMapName/wicket-0",
+    )
 
-    DB_PATH: str = os.environ.get("DB_PATH", "/data/pontobot.db")
+    DB_PATH: str = os.environ.get("DB_PATH", "./data/pontobot.db")
+    HEADLESS: bool = _flag("HEADLESS", "1")
+    TIMEOUT_MS: int = int(os.environ.get("TIMEOUT_MS", "30000"))
+    # "chrome" usa o Chrome instalado; vazio usa o Chromium do Playwright.
+    CHANNEL: str | None = os.environ.get("PLAYWRIGHT_CHANNEL", "chrome") or None
 
 
 config = Config()

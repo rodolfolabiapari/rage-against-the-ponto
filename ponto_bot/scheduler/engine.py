@@ -31,6 +31,11 @@ class Engine:
 
     async def agendar(self) -> str:
         hoje = self._db.hoje()
+
+        if await self._db.tem_agendamento_hoje(hoje):
+            msg = "⚠️ Já existe um agendamento para hoje. Use /cancelar primeiro se quiser refazer."
+            return msg
+
         batidas = []
         for tipo in TIPOS:
             hh, mm = map(int, HORARIOS_BASE[tipo].split(":"))
@@ -41,7 +46,7 @@ class Engine:
             hora = f"{total_min // 60:02d}:{total_min % 60:02d}"
             batidas.append({"tipo": tipo, "data": hoje, "horario_agendado": hora})
 
-        criadas = await self._db.criar_agendamento(batidas)
+        batidas = await self._db.criar_agendamento(batidas)
         msg = self._notifier.construir_mensagem_agendamento(batidas)
         await self._notifier.send(msg)
 
@@ -88,9 +93,19 @@ class Engine:
             return
 
         async def esperar_e_executar():
-            await asyncio.sleep(segundos)
-            await self._executar_batida(batida, self._db, self._notifier)
-            self._tasks.pop(batida["id"], None)
+            try:
+                await asyncio.sleep(segundos)
+                await self._executar_batida(batida, self._db, self._notifier)
+            except asyncio.CancelledError:
+                pass
+            except Exception as e:
+                await self._db.atualizar_status(batida["id"], "falha")
+                msg = self._notifier.construir_mensagem_execucao(
+                    batida["tipo"], batida["horario_agendado"], f"falha: {e}"
+                )
+                await self._notifier.send(msg)
+            finally:
+                self._tasks.pop(batida["id"], None)
 
         task = asyncio.create_task(esperar_e_executar())
         self._tasks[batida["id"]] = task

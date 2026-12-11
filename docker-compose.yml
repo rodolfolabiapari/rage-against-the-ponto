@@ -9,3 +9,5 @@ services:
       - .env
     environment:
       - TZ=America/Sao_Paulo
+      - DB_PATH=/data/pontobot.db
+      - HEADLESS=1

@@ -24,15 +24,17 @@ async def init_db():
         await db.commit()
 
 
-async def criar_agendamento(batidas: list[dict]) -> int:
+async def criar_agendamento(batidas: list[dict]) -> list[dict]:
     async with aiosqlite.connect(config.DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
         for b in batidas:
-            await db.execute(
+            cursor = await db.execute(
                 "INSERT INTO batidas (tipo, data, horario_agendado, status) VALUES (?, ?, ?, 'pendente')",
                 (b["tipo"], b["data"], b["horario_agendado"]),
             )
+            b["id"] = cursor.lastrowid
         await db.commit()
-    return len(batidas)
+    return batidas
 
 
 async def listar_batidas(data: str) -> list[dict]:
@@ -44,6 +46,15 @@ async def listar_batidas(data: str) -> list[dict]:
         )
         rows = await cursor.fetchall()
         return [dict(r) for r in rows]
+
+
+async def tem_agendamento_hoje(data: str) -> bool:
+    async with aiosqlite.connect(config.DB_PATH) as db:
+        cursor = await db.execute(
+            "SELECT 1 FROM batidas WHERE data = ? LIMIT 1", (data,)
+        )
+        row = await cursor.fetchone()
+    return row is not None
 
 
 async def atualizar_status(batida_id: int, status: str):

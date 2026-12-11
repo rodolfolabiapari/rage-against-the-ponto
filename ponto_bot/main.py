@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 
 from telegram.ext import Application, CommandHandler
 
@@ -12,6 +13,8 @@ from ponto_bot.bot.commands import (
     comando_cancelar,
     comando_ajuda,
     comando_status,
+    comando_bater,
+    comando_ping,
     executar_batida_wrapper,
 )
 
@@ -21,11 +24,19 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
+# httpx loga a URL completa das requisições, incluindo o token do bot.
+for _nome in ("httpx", "httpcore"):
+    logging.getLogger(_nome).setLevel(logging.WARNING)
+
 
 async def post_init(app: Application):
+    diretorio = os.path.dirname(config.DB_PATH)
+    if diretorio:
+        os.makedirs(diretorio, exist_ok=True)
+
     await db_module.init_db()
     await notify.start()
-    log.info("Notifier iniciado")
+    log.info("Notifier iniciado; banco em %s", config.DB_PATH)
 
     engine = Engine(db_module, notify, executar_batida_wrapper)
     app.bot_data["engine"] = engine
@@ -45,9 +56,11 @@ def main():
     )
 
     app.add_handler(CommandHandler("agendar", comando_agendar))
+    app.add_handler(CommandHandler("bater", comando_bater))
     app.add_handler(CommandHandler("status", comando_status))
     app.add_handler(CommandHandler("cancelar", comando_cancelar))
     app.add_handler(CommandHandler(["help", "ajuda", "start"], comando_ajuda))
+    app.add_handler(CommandHandler("ping", comando_ping))
 
     log.info("Iniciando polling...")
     app.run_polling(allowed_updates=["message"])
