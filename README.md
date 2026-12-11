@@ -6,7 +6,7 @@ Automação de registro de ponto via Telegram. Agenda 4 batidas diárias no site
 
 O bot Telegram escuta comandos. Ao receber `/agendar`, ele:
 
-1. Sorteia uma **Variação** (±N minutos configurável por batida)
+1. Sorteia a **Variação** da Entrada, Saída Almoço e Saída e o **Intervalo** do almoço; o **Retorno Almoço** é derivado
 2. Armazena os 4 horários exatos no SQLite
 3. Cria tarefas assíncronas que disparam no momento certo
 
@@ -28,7 +28,7 @@ Cada batida faz login separado no site, clica em "Registrar" + "Registra Ponto" 
 |---|---|
 | `/agendar` | Agenda as 4 batidas do dia com variação aleatória (apenas 1x por dia) |
 | `/bater` | Executa uma batida agora e responde o resultado do site |
-| `/status` | Mostra as batidas do dia com status (⏳ pendente, ✅ executada, ❌ falha, ⚠️ perdida) |
+| `/status` | Mostra as batidas do dia com status (⏳ pendente, ✅ executada, ❌ falha, ⚠️ perdida, 🧪 simulada) |
 | `/cancelar` | Cancela todas as batidas pendentes do dia |
 | `/ping` | Testa se o bot está online (responde "pong") |
 | `/help` | Lista os comandos |
@@ -76,21 +76,31 @@ Para descobrir o `TELEGRAM_CHAT_ID`:
 
 | Variável | Padrão | Descrição |
 |---|---|---|
-| `ENTRADA` | `08:00` | Início do expediente |
-| `SAIDA_ALMOCO` | `12:00` | Pausa para almoço |
-| `RETORNO_ALMOCO` | `13:00` | Volta do almoço |
-| `SAIDA` | `18:00` | Fim do expediente |
+| `ENTRADA` | `08:55` | Início do expediente |
+| `SAIDA_ALMOCO` | `13:00` | Início do almoço |
+| `SAIDA` | `18:05` | Fim do expediente |
+
+O Retorno Almoço não tem horário base: é sempre `SAIDA_ALMOCO` + `ALMOCO_MIN..ALMOCO_MAX`.
 
 ### Variação (± minutos)
 
 | Variável | Padrão | Descrição |
 |---|---|---|
-| `VARIACAO_ENTRADA` | `5` | Variação simétrica na Entrada |
-| `VARIACAO_SAIDA_ALMOCO` | `3` | Variação simétrica na Saída Almoço |
-| `VARIACAO_RETORNO_ALMOCO` | `3` | Variação simétrica no Retorno Almoço |
+| `VARIACAO_ENTRADA` | `3` | Variação simétrica na Entrada |
+| `VARIACAO_SAIDA_ALMOCO` | `10` | Variação simétrica na Saída Almoço |
 | `VARIACAO_SAIDA` | `5` | Variação simétrica na Saída |
 
-Exemplo: `ENTRADA=08:00` + `VARIACAO_ENTRADA=5` → a batida será executada entre 07:55 e 08:05.
+### Almoço e jornada
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `ALMOCO_MIN` | `50` | Duração mínima do almoço (min) |
+| `ALMOCO_MAX` | `60` | Duração máxima do almoço (min) |
+| `JORNADA_MIN` | `480` | Jornada mínima trabalhada (min) |
+
+`Jornada = SAIDA − ENTRADA − ALMOCO`. Se o sorteio ficar abaixo de `JORNADA_MIN`, a Saída é empurrada para o mínimo e o bot avisa.
+
+Exemplo: `ENTRADA=08:55` + `VARIACAO_ENTRADA=3` → a Entrada será registrada entre 08:52 e 08:58.
 
 ### Fuso horário
 
@@ -216,7 +226,8 @@ O projeto não possui testes automatizados (v2). Para validar o módulo browser 
 - **Login por batida**: cada execução faz login, registra e fecha o browser. Sem sessão persistente.
 - **Sem retry**: falha notifica e para. O usuário decide o próximo passo.
 - **Batida perdida = skip**: se o container estava offline durante o horário, a batida é ignorada permanentemente.
-- **Variação no agendamento**: o sorteio acontece quando `/agendar` é executado. O horário exato já é conhecido na hora.
+- **Variação no agendamento**: o sorteio da Entrada, Saída Almoço, Saída e Intervalo acontece quando `/agendar` é executado; o Retorno é derivado e o horário exato já é conhecido na hora.
+- **Jornada mínima**: se o sorteio não fechar 8h, a Saída é empurrada para o mínimo e o usuário é avisado.
 - **SQLite**: apenas batidas pendentes são persistidas. Histórico (Grafana) é v2.
 - **Agendamento**: `asyncio.create_task` + `asyncio.sleep`. Sem biblioteca externa de scheduler.
 

@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 
+from telegram import BotCommand
 from telegram.ext import Application, CommandHandler
 
 from ponto_bot.config import config
@@ -33,6 +34,17 @@ async def post_init(app: Application):
     diretorio = os.path.dirname(config.DB_PATH)
     if diretorio:
         os.makedirs(diretorio, exist_ok=True)
+
+    await app.bot.set_my_commands(
+        [
+            BotCommand("agendar", "Cria as 4 batidas de hoje"),
+            BotCommand("bater", "Registra um ponto agora"),
+            BotCommand("status", "Mostra as batidas de hoje"),
+            BotCommand("cancelar", "Cancela as batidas pendentes"),
+            BotCommand("ping", "Testa se o bot está online"),
+            BotCommand("help", "Mostra a ajuda"),
+        ]
+    )
 
     await db_module.init_db()
     await notify.start()

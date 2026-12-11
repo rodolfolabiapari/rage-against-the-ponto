@@ -7,19 +7,56 @@ from ponto_bot.config import config
 
 TIPOS = ["entrada", "saida_almoco", "retorno_almoco", "saida"]
 
-HORARIOS_BASE = {
-    "entrada": config.ENTRADA,
-    "saida_almoco": config.SAIDA_ALMOCO,
-    "retorno_almoco": config.RETORNO_ALMOCO,
-    "saida": config.SAIDA,
-}
 
-VARIACOES = {
-    "entrada": config.VARIACAO_ENTRADA,
-    "saida_almoco": config.VARIACAO_SAIDA_ALMOCO,
-    "retorno_almoco": config.VARIACAO_RETORNO_ALMOCO,
-    "saida": config.VARIACAO_SAIDA,
-}
+def _minutos(hhmm: str) -> int:
+    hh, mm = map(int, hhmm.split(":"))
+    return hh * 60 + mm
+
+
+def _hhmm(total: int) -> str:
+    total = max(0, min(total, 24 * 60 - 1))
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+def sortear_batidas(
+    hoje: str, rng: random.Random | None = None
+) -> tuple[list[dict], int, int, bool]:
+    """Sorteia as 4 Batidas do dia.
+
+    Retorna (batidas, intervalo, jornada, ajustada). O Retorno é derivado da
+    Saída Almoço + Intervalo; se a Jornada ficar abaixo do mínimo, a Saída é
+    empurrada e ``ajustada`` vira True.
+    """
+    rng = rng or random
+
+    entrada = _minutos(config.ENTRADA) + rng.randint(
+        -config.VARIACAO_ENTRADA, config.VARIACAO_ENTRADA
+    )
+    saida_almoco = _minutos(config.SAIDA_ALMOCO) + rng.randint(
+        -config.VARIACAO_SAIDA_ALMOCO, config.VARIACAO_SAIDA_ALMOCO
+    )
+    intervalo = rng.randint(config.ALMOCO_MIN, config.ALMOCO_MAX)
+    retorno = saida_almoco + intervalo
+    saida = _minutos(config.SAIDA) + rng.randint(
+        -config.VARIACAO_SAIDA, config.VARIACAO_SAIDA
+    )
+
+    jornada = saida - entrada - intervalo
+    ajustada = False
+    if jornada < config.JORNADA_MIN:
+        saida = entrada + config.JORNADA_MIN + intervalo
+        ajustada = True
+
+    saida = max(0, min(saida, 24 * 60 - 1))
+    jornada = saida - entrada - intervalo
+
+    batidas = [
+        {"tipo": "entrada", "data": hoje, "horario_agendado": _hhmm(entrada)},
+        {"tipo": "saida_almoco", "data": hoje, "horario_agendado": _hhmm(saida_almoco)},
+        {"tipo": "retorno_almoco", "data": hoje, "horario_agendado": _hhmm(retorno)},
+        {"tipo": "saida", "data": hoje, "horario_agendado": _hhmm(saida)},
+    ]
+    return batidas, intervalo, jornada, ajustada
 
 
 class Engine:
@@ -33,25 +70,24 @@ class Engine:
         hoje = self._db.hoje()
 
         if await self._db.tem_agendamento_hoje(hoje):
-            msg = "⚠️ Já existe um agendamento para hoje. Use /cancelar primeiro se quiser refazer."
-            return msg
+            return "⚠️ Já existe um agendamento para hoje. Se ainda houver batidas pendentes, use /cancelar para refazer."
 
-        batidas = []
-        for tipo in TIPOS:
-            hh, mm = map(int, HORARIOS_BASE[tipo].split(":"))
-            variacao = VARIACOES[tipo]
-            offset = random.randint(-variacao, variacao)
-            total_min = hh * 60 + mm + offset
-            total_min = max(0, min(total_min, 24 * 60 - 1))
-            hora = f"{total_min // 60:02d}:{total_min % 60:02d}"
-            batidas.append({"tipo": tipo, "data": hoje, "horario_agendado": hora})
+        batidas, intervalo, jornada, ajustada = sortear_batidas(hoje)
+
+        agora = self._db.agora()
+        agora_min = agora.hour * 60 + agora.minute
+        for b in batidas:
+            if _minutos(b["horario_agendado"]) <= agora_min:
+                b["status"] = "perdida"
 
         batidas = await self._db.criar_agendamento(batidas)
-        msg = self._notifier.construir_mensagem_agendamento(batidas)
-        await self._notifier.send(msg)
+        msg = self._notifier.construir_mensagem_agendamento(
+            batidas, intervalo=intervalo, jornada=jornada, ajustada=ajustada
+        )
 
         for b in batidas:
-            await self._agendar_task(b)
+            if b["status"] == "pendente":
+                await self._agendar_task(b)
 
         return msg
 
@@ -59,14 +95,17 @@ class Engine:
         hoje = self._db.hoje()
         agora = self._db.agora_hhmm()
 
+        antigas = await self._db.marcar_anteriores_perdidas(hoje)
+        if antigas:
+            await self._notifier.send(self._notifier.construir_mensagem_perdida(antigas))
+
         perdidas = await self._db.marcar_vencidas(hoje, agora)
         if perdidas:
-            msg = self._notifier.construir_mensagem_perdida(perdidas)
-            await self._notifier.send(msg)
+            await self._notifier.send(self._notifier.construir_mensagem_perdida(perdidas))
 
         pendentes = await self._db.listar_batidas(hoje)
         for b in pendentes:
-            if b["status"] == "pendente" and b["horario_agendado"] >= agora:
+            if b["status"] == "pendente" and b["horario_agendado"] > agora:
                 await self._agendar_task(b)
 
     async def cancelar(self) -> str:
@@ -77,16 +116,15 @@ class Engine:
             if task and not task.done():
                 task.cancel()
 
-        msg = self._notifier.construir_mensagem_cancelamento(canceladas)
-        await self._notifier.send(msg)
-        return msg
+        return self._notifier.construir_mensagem_cancelamento(canceladas)
 
     async def _agendar_task(self, batida: dict):
         hoje = self._db.hoje()
         dt_str = f"{hoje} {batida['horario_agendado']}:00"
-        alvo = datetime.datetime.strptime(dt_str, "%Y-%m-%d %H:%M:%S")
-        alvo = alvo.replace(tzinfo=None)
-        agora = datetime.datetime.now().replace(tzinfo=None)
+        agora = self._db.agora()
+        alvo = datetime.datetime.strptime(dt_str, "%Y-%m-%d %H:%M:%S").replace(
+            tzinfo=agora.tzinfo
+        )
         segundos = (alvo - agora).total_seconds()
 
         if segundos <= 0:
