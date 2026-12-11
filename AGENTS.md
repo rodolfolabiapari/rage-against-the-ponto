@@ -28,6 +28,7 @@ These are non-obvious and easy to get wrong:
 5. **Cancel** — `/cancelar` removes ALL remaining Batidas for the day. There is no single-Batida cancel.
 6. **Terminal state, not the photo modal** — after clicking "Registrar", wait for a terminal state (success/error toast, auth modal, photo modal, CPF form) or timeout. Never wait for `.modal-captura-foto`: it only appears when the account requires a photo, and waiting for it hangs for 30 s.
 7. **Jornada minimum** — Jornada = Saída − Entrada − Intervalo must be ≥ `JORNADA_MIN` (480 min). If the draw falls short, push the Saída to the minimum that closes the Jornada and notify. Never silently accept a short day.
+8. **`/bater` confirms first** — it only executes after the inline Confirmar button within `BATER_CONFIRMACAO_SEGUNDOS` (30 s). No click means no punch. Scheduled Batidas do not ask for confirmation.
 
 ## Project structure
 
@@ -67,7 +68,7 @@ Timezone is handled by setting `TZ` on the container, not by converting in code.
 | Command      | Effect |
 |--------------|--------|
 | `/agendar`   | Create today's Agendamento (4 Batidas with Variação drawn) |
-| `/bater`     | Execute one Batida immediately and reply with the site result |
+| `/bater`     | Ask for inline confirmation within 30 s, then execute one Batida |
 | `/status`    | List today's Batidas with their state (pending/executed/lost/simulated) |
 | `/cancelar`  | Cancel all pending Batidas |
 | `/ping`      | Reply `pong` (liveness check) |

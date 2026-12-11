@@ -27,7 +27,7 @@ Cada batida faz login separado no site, clica em "Registrar" + "Registra Ponto" 
 | Comando | Efeito |
 |---|---|
 | `/agendar` | Agenda as 4 batidas do dia com variação aleatória (apenas 1x por dia) |
-| `/bater` | Executa uma batida agora e responde o resultado do site |
+| `/bater` | Pede confirmação por 30s (botões) e, se confirmado, registra um ponto |
 | `/status` | Mostra as batidas do dia com status (⏳ pendente, ✅ executada, ❌ falha, ⚠️ perdida, 🧪 simulada) |
 | `/cancelar` | Cancela todas as batidas pendentes do dia |
 | `/ping` | Testa se o bot está online (responde "pong") |

@@ -3,7 +3,7 @@ import logging
 import os
 
 from telegram import BotCommand
-from telegram.ext import Application, CommandHandler
+from telegram.ext import Application, CallbackQueryHandler, CommandHandler
 
 from ponto_bot.config import config
 from ponto_bot import db as db_module
@@ -16,6 +16,7 @@ from ponto_bot.bot.commands import (
     comando_status,
     comando_bater,
     comando_ping,
+    confirmar_bater,
     executar_batida_wrapper,
 )
 
@@ -69,13 +70,14 @@ def main():
 
     app.add_handler(CommandHandler("agendar", comando_agendar))
     app.add_handler(CommandHandler("bater", comando_bater))
+    app.add_handler(CallbackQueryHandler(confirmar_bater, pattern=r"^bater:(ok|no):"))
     app.add_handler(CommandHandler("status", comando_status))
     app.add_handler(CommandHandler("cancelar", comando_cancelar))
     app.add_handler(CommandHandler(["help", "ajuda", "start"], comando_ajuda))
     app.add_handler(CommandHandler("ping", comando_ping))
 
     log.info("Iniciando polling...")
-    app.run_polling(allowed_updates=["message"])
+    app.run_polling(allowed_updates=["message", "callback_query"])
 
 
 if __name__ == "__main__":
