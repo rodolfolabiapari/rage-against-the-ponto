@@ -84,6 +84,10 @@ async def _aguardar_resultado(page: Page, estado: dict[str, str | None]) -> str:
         ):
             texto = await _texto_visivel(page, seletor)
             if texto is not None:
+                # O toast do POST bloqueado pode aparecer durante o await
+                # acima; nesse caso o resumo do dry-run tem prioridade.
+                if estado.get("post") is not None:
+                    return _resumo_dry_run(estado["post"])
                 return f"{prefixo}: {texto}".strip()
 
         if await _visivel(page, SELECTORS["modal_autorizacao"]):
