@@ -26,6 +26,7 @@ These are non-obvious and easy to get wrong:
 3. **Batida Perdida = skip** — if the container was down during a scheduled time, skip it permanently and notify. Do NOT attempt late execution.
 4. **Variação at schedule time** — the random ±N is drawn when `/agendar` runs, not at execution time. The exact time of each Batida is known immediately.
 5. **Cancel** — `/cancelar` removes ALL remaining Batidas for the day. There is no single-Batida cancel.
+6. **Terminal state, not the photo modal** — after clicking "Registrar", wait for a terminal state (success/error toast, auth modal, photo modal, CPF form) or timeout. Never wait for `.modal-captura-foto`: it only appears when the account requires a photo, and waiting for it hangs for 30 s.
 
 ## Project structure
 
@@ -62,8 +63,10 @@ Timezone is handled by setting `TZ` on the container, not by converting in code.
 | Command      | Effect |
 |--------------|--------|
 | `/agendar`   | Create today's Agendamento (4 Batidas with Variação drawn) |
+| `/bater`     | Execute one Batida immediately and reply with the site result |
 | `/status`    | List today's Batidas with their state (pending/executed/lost) |
 | `/cancelar`  | Cancel all pending Batidas |
+| `/ping`      | Reply `pong` (liveness check) |
 | `/help`      | List commands |
 
 ## Notifications
