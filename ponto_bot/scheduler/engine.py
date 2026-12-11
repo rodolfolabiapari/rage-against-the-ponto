@@ -1,9 +1,12 @@
 import asyncio
 import datetime
+import logging
 import random
 from typing import Callable
 
 from ponto_bot.config import config
+
+log = logging.getLogger(__name__)
 
 TIPOS = ["entrada", "saida_almoco", "retorno_almoco", "saida"]
 
@@ -137,11 +140,17 @@ class Engine:
             except asyncio.CancelledError:
                 pass
             except Exception as e:
+                log.exception("falha na execucao da %s", batida["tipo"])
                 await self._db.atualizar_status(batida["id"], "falha")
                 msg = self._notifier.construir_mensagem_execucao(
                     batida["tipo"], batida["horario_agendado"], f"falha: {e}"
                 )
-                await self._notifier.send(msg)
+                try:
+                    await self._notifier.send(msg)
+                except Exception:
+                    log.exception(
+                        "falha ao notificar a Falha da %s", batida["tipo"]
+                    )
             finally:
                 self._tasks.pop(batida["id"], None)
 

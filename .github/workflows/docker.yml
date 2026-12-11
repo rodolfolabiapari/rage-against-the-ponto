@@ -36,3 +36,27 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ponto-bot:smoke
+          cache-from: type=gha
+
+      - name: Launch bundled Chromium
+        run: |
+          docker run --rm -i ponto-bot:smoke python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch(args=["--no-sandbox"])
+              browser.close()
+          print("chromium ok")
+          PY

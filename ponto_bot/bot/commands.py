@@ -7,7 +7,11 @@ from telegram.ext import ContextTypes
 
 from ponto_bot import db as db_module
 from ponto_bot.config import config
-from ponto_bot.notifier.notify import construir_mensagem_execucao
+from ponto_bot.notifier.notify import (
+    construir_mensagem_execucao,
+    resumir_erro,
+    truncar,
+)
 from ponto_bot.browser.tangerino import executar_batida
 
 log = logging.getLogger(__name__)
@@ -143,21 +147,22 @@ async def confirmar_bater(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         resultado = await executar_batida()
     except Exception as e:  # noqa: BLE001 — qualquer erro vira Falha notificada
+        log.exception("falha na batida manual")
         resultado = f"falha: {e}"
 
     hora = db_module.agora().strftime("%H:%M")
     if resultado.startswith("sucesso"):
         msg = f"✅ Ponto registrado às {hora} — {resultado}"
     else:
-        msg = f"❌ Falha ao registrar às {hora} — {resultado}"
+        msg = f"❌ Falha ao registrar às {hora} — {resumir_erro(resultado)}"
     await _editar(query, msg)
 
 
 async def _editar(query, texto: str):
     try:
-        await query.edit_message_text(texto)
+        await query.edit_message_text(truncar(texto))
     except Exception:  # mensagem ja editada ou muito antiga
-        log.debug("nao foi possivel editar a mensagem da confirmacao", exc_info=True)
+        log.warning("nao foi possivel editar a mensagem da confirmacao", exc_info=True)
 
 
 async def comando_ajuda(update: Update, context: ContextTypes.DEFAULT_TYPE):

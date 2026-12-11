@@ -102,3 +102,5 @@ GitHub Actions (`docker.yml`) builds multi-arch (linux/arm64 + linux/amd64) Dock
 ## Testing the browser module
 
 The real Tangerino page layout is saved at `site/Bater Ponto.html` (saved with Dark Reader, but the selectors are accurate). Offline tests can reference this file as a fixture. Do NOT test against the real site — it creates real punches.
+
+A local dry-run with `PLAYWRIGHT_CHANNEL=chrome` uses the system Chrome and does NOT validate the container's bundled Chromium. The Dockerfile installs the OS deps with `playwright install --with-deps chromium`; the CI `smoke` job launches the bundled Chromium; on the Pi, validate with `docker exec ponto-bot python -m ponto_bot.diagnostico` (dry-run, no punch).

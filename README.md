@@ -209,6 +209,10 @@ docker run -d --restart unless-stopped --env-file .env -v ./data:/data --name po
 - No container, o Chromium precisa de `--no-sandbox`. O Dockerfile já configura isso.
 - Localmente, instale as dependências: `playwright install-deps chromium`
 
+### Chromium não abre no container
+- `error while loading shared libraries: libXfixes.so.3`: faltam libs de sistema. O Dockerfile usa `playwright install --with-deps chromium`; valide com `docker exec ponto-bot python -m ponto_bot.diagnostico`.
+- Se a mensagem de Falha no Telegram chegar cortada, o traceback completo está em `docker logs ponto-bot`.
+
 ### Como criar o bot no Telegram
 1. Abra o Telegram e procure [@BotFather](https://t.me/BotFather)
 2. Envie `/newbot` e escolha um nome
