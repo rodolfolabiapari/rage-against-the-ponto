@@ -224,6 +224,6 @@ O projeto não possui testes automatizados (v2). Para validar o módulo browser 
 
 GitHub Actions (`.github/workflows/docker.yml`):
 
-- Push na branch `main` dispara build multi-arch (linux/arm64 + linux/amd64)
-- Publica em `DOCKER_USERNAME/ponto-bot:latest`
+- Push na branch `master` dispara build multi-arch (linux/arm64 + linux/amd64) e publica `latest`
+- Push de tag `v*` publica a versão (ex.: `DOCKER_USERNAME/ponto-bot:v1.0.1`)
 - Secrets necessários: `DOCKER_USERNAME`, `DOCKER_TOKEN`

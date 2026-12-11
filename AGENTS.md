@@ -92,7 +92,7 @@ Needs env vars set. See `env.example`.
 
 ## CI/CD
 
-GitHub Actions (`docker.yml`) builds multi-arch (linux/arm64 + linux/amd64) Docker image, pushes to DockerHub on push to `main`. Secrets required: `DOCKER_USERNAME`, `DOCKER_TOKEN`.
+GitHub Actions (`docker.yml`) builds multi-arch (linux/arm64 + linux/amd64) Docker image. Push to `master` publishes `latest`; a `v*` tag publishes that version. Secrets required: `DOCKER_USERNAME`, `DOCKER_TOKEN`.
 
 ## Testing the browser module
 
