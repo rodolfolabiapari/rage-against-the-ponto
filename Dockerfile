@@ -9,6 +9,7 @@ WORKDIR /app
 # (a lista manual esquecia libxfixes3 e o browser nao subia no ARM64).
 COPY pyproject.toml .
 RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
     && pip install --no-cache-dir . \
     && python -m playwright install --with-deps chromium \
     && rm -rf /root/.cache /var/lib/apt/lists/*
