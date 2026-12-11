@@ -24,8 +24,10 @@ These are non-obvious and easy to get wrong:
 1. **Login per Batida** — each Batida logs in fresh, does its work, closes the browser. No persistent session across Batidas.
 2. **No retry** — a Falha notifies the user and stops. Do NOT add automatic retry logic.
 3. **Batida Perdida = skip** — if the container was down during a scheduled time, skip it permanently and notify. Do NOT attempt late execution.
-4. **Variação at schedule time** — the random ±N is drawn when `/agendar` runs, not at execution time. The exact time of each Batida is known immediately.
+4. **Variação at schedule time** — the random ±N is drawn when `/agendar` runs, not at execution time. It applies to Entrada, Saída Almoço and Saída. The Retorno Almoço has no Variação of its own: it is Saída Almoço + Intervalo (50–60 min).
 5. **Cancel** — `/cancelar` removes ALL remaining Batidas for the day. There is no single-Batida cancel.
+6. **Terminal state, not the photo modal** — after clicking "Registrar", wait for a terminal state (success/error toast, auth modal, photo modal, CPF form) or timeout. Never wait for `.modal-captura-foto`: it only appears when the account requires a photo, and waiting for it hangs for 30 s.
+7. **Jornada minimum** — Jornada = Saída − Entrada − Intervalo must be ≥ `JORNADA_MIN` (480 min). If the draw falls short, push the Saída to the minimum that closes the Jornada and notify. Never silently accept a short day.
 
 ## Project structure
 
@@ -50,8 +52,11 @@ All via env vars. No hardcoded values in the image.
 SITE_CODIGO_EMPREGADOR, SITE_PIN
 SITE_CPF                          # optional — only if second authentication step requires it
 TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
-ENTRADA, SAIDA_ALMOCO, RETORNO_ALMOCO, SAIDA          # HH:MM
-VARIACAO_ENTRADA, VARIACAO_SAIDA_ALMOCO, VARIACAO_RETORNO_ALMOCO, VARIACAO_SAIDA  # minutes
+ENTRADA, SAIDA_ALMOCO, SAIDA      # HH:MM
+VARIACAO_ENTRADA, VARIACAO_SAIDA_ALMOCO, VARIACAO_SAIDA  # minutes
+ALMOCO_MIN, ALMOCO_MAX            # lunch duration range (minutes)
+JORNADA_MIN                       # minimum worked minutes (480 = 8h)
+SCHEDULER_DRY_RUN                 # optional: 1 blocks the punch POST in scheduled Batidas
 TZ=America/Sao_Paulo
 ```
 
@@ -62,13 +67,15 @@ Timezone is handled by setting `TZ` on the container, not by converting in code.
 | Command      | Effect |
 |--------------|--------|
 | `/agendar`   | Create today's Agendamento (4 Batidas with Variação drawn) |
-| `/status`    | List today's Batidas with their state (pending/executed/lost) |
+| `/bater`     | Execute one Batida immediately and reply with the site result |
+| `/status`    | List today's Batidas with their state (pending/executed/lost/simulated) |
 | `/cancelar`  | Cancel all pending Batidas |
+| `/ping`      | Reply `pong` (liveness check) |
 | `/help`      | List commands |
 
 ## Notifications
 
-Every state change sends a Telegram message: Agendamento created, Batida executed, Falha (login or site), Agendamento cancelled, Batida Perdida, container startup.
+Every state change sends a Telegram message: Agendamento created, Batida executed, Falha (login or site), Agendamento cancelled, Batida Perdida, dry-run simulation, Jornada adjustment, container startup.
 
 ## Persistence
 
@@ -89,7 +96,7 @@ Needs env vars set. See `env.example`.
 
 ## CI/CD
 
-GitHub Actions (`docker.yml`) builds multi-arch (linux/arm64 + linux/amd64) Docker image, pushes to DockerHub on push to `main`. Secrets required: `DOCKER_USERNAME`, `DOCKER_TOKEN`.
+GitHub Actions (`docker.yml`) builds multi-arch (linux/arm64 + linux/amd64) Docker image. Push to `master` publishes `latest`; a `v*` tag publishes that version. Secrets required: `DOCKER_USERNAME`, `DOCKER_TOKEN`.
 
 ## Testing the browser module
 

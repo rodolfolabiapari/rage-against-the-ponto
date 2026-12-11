@@ -6,6 +6,8 @@ from ponto_bot.db.database import (
     atualizar_status,
     cancelar_pendentes,
     marcar_vencidas,
+    marcar_anteriores_perdidas,
+    agora,
     hoje,
     agora_hhmm,
 )

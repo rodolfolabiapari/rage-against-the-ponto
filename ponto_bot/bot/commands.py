@@ -14,6 +14,7 @@ STATUS_EMOJI = {
     "falha": "❌",
     "perdida": "⚠️",
     "cancelada": "🚫",
+    "simulada": "🧪",
 }
 
 
@@ -75,12 +76,17 @@ async def comando_ajuda(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _autorizado(update):
         return
     await update.message.reply_text(
-        "/agendar — Cria agendamento com as 4 batidas do dia\n"
-        "/bater — Executa uma batida agora\n"
-        "/status — Mostra batidas do dia com status\n"
-        "/cancelar — Cancela todas as batidas pendentes do dia\n"
-        "/ping — Testa se o bot está online\n"
-        "/help — Mostra esta mensagem"
+        "🕐 ponto-bot\n\n"
+        "/agendar — cria as 4 batidas de hoje: Entrada, Saída Almoço, Retorno e Saída\n"
+        "/bater — registra um ponto agora (real)\n"
+        "/status — mostra as batidas de hoje e o estado de cada uma\n"
+        "/cancelar — cancela as batidas pendentes de hoje\n"
+        "/ping — testa se o bot está online\n"
+        "/help — esta mensagem\n\n"
+        "Regras:\n"
+        "• 1 agendamento por dia; /cancelar libera para refazer\n"
+        "• Retorno = Saída Almoço + almoço (50–60 min)\n"
+        "• Jornada mínima de 8h; a Saída é ajustada se necessário"
     )
 
 
@@ -93,8 +99,15 @@ async def comando_ping(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def executar_batida_wrapper(batida: dict, db, notifier):
     tipo = batida["tipo"]
     horario = batida["horario_agendado"]
-    resultado = await executar_batida()
-    status = "executada" if resultado.startswith("sucesso") else "falha"
+    resultado = await executar_batida(dry_run=config.SCHEDULER_DRY_RUN)
+
+    if resultado.startswith("sucesso"):
+        status = "executada"
+    elif resultado.startswith("dry-run"):
+        status = "simulada"
+    else:
+        status = "falha"
+
     await db.atualizar_status(batida["id"], status)
     msg = construir_mensagem_execucao(tipo, horario, resultado)
     await notifier.send(msg)

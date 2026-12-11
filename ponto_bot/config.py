@@ -19,13 +19,16 @@ class Config:
 
     ENTRADA: str = os.environ["ENTRADA"]
     SAIDA_ALMOCO: str = os.environ["SAIDA_ALMOCO"]
-    RETORNO_ALMOCO: str = os.environ["RETORNO_ALMOCO"]
     SAIDA: str = os.environ["SAIDA"]
 
-    VARIACAO_ENTRADA: int = int(os.environ.get("VARIACAO_ENTRADA", "5"))
-    VARIACAO_SAIDA_ALMOCO: int = int(os.environ.get("VARIACAO_SAIDA_ALMOCO", "3"))
-    VARIACAO_RETORNO_ALMOCO: int = int(os.environ.get("VARIACAO_RETORNO_ALMOCO", "3"))
+    VARIACAO_ENTRADA: int = int(os.environ.get("VARIACAO_ENTRADA", "3"))
+    VARIACAO_SAIDA_ALMOCO: int = int(os.environ.get("VARIACAO_SAIDA_ALMOCO", "10"))
     VARIACAO_SAIDA: int = int(os.environ.get("VARIACAO_SAIDA", "5"))
+
+    # Intervalo de almoço: o Retorno é derivado da Saída Almoço + Intervalo.
+    ALMOCO_MIN: int = int(os.environ.get("ALMOCO_MIN", "50"))
+    ALMOCO_MAX: int = int(os.environ.get("ALMOCO_MAX", "60"))
+    JORNADA_MIN: int = int(os.environ.get("JORNADA_MIN", "480"))
 
     SITE_URL: str = os.environ.get(
         "SITE_URL",
@@ -37,6 +40,8 @@ class Config:
     TIMEOUT_MS: int = int(os.environ.get("TIMEOUT_MS", "30000"))
     # "chrome" usa o Chrome instalado; vazio usa o Chromium do Playwright.
     CHANNEL: str | None = os.environ.get("PLAYWRIGHT_CHANNEL", "chrome") or None
+    # Executa o fluxo do scheduler com o POST de registro bloqueado.
+    SCHEDULER_DRY_RUN: bool = _flag("SCHEDULER_DRY_RUN", "0")
 
 
 config = Config()
