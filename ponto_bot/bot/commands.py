@@ -1,12 +1,16 @@
 import datetime
+import logging
+import secrets
 
-from telegram import Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
 from ponto_bot import db as db_module
 from ponto_bot.config import config
 from ponto_bot.notifier.notify import construir_mensagem_execucao
 from ponto_bot.browser.tangerino import executar_batida
+
+log = logging.getLogger(__name__)
 
 STATUS_EMOJI = {
     "pendente": "⏳",
@@ -17,10 +21,16 @@ STATUS_EMOJI = {
     "simulada": "🧪",
 }
 
+PENDENTES_BATER = "bater_pendentes"
+
 
 def _autorizado(update: Update) -> bool:
     chat = update.effective_chat
     return chat is not None and chat.id == config.TELEGRAM_CHAT_ID
+
+
+def _pendentes(context: ContextTypes.DEFAULT_TYPE) -> dict:
+    return context.application.bot_data.setdefault(PENDENTES_BATER, {})
 
 
 async def comando_agendar(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -58,27 +68,106 @@ async def comando_bater(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _autorizado(update):
         return
 
-    await update.message.reply_text("Executando batida...")
+    segundos = config.BATER_CONFIRMACAO_SEGUNDOS
+    token = secrets.token_urlsafe(8)
+    _pendentes(context)[token] = {
+        "chat_id": update.effective_chat.id,
+        "expira": datetime.datetime.now(datetime.timezone.utc)
+        + datetime.timedelta(seconds=segundos),
+    }
+
+    hora = db_module.agora().strftime("%H:%M")
+    mensagem = await update.message.reply_text(
+        f"Confirmar batida de ponto agora ({hora})? Você tem {segundos}s.",
+        reply_markup=InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton("Confirmar", callback_data=f"bater:ok:{token}"),
+                    InlineKeyboardButton("Cancelar", callback_data=f"bater:no:{token}"),
+                ]
+            ]
+        ),
+    )
+
+    if context.job_queue is not None:
+        context.job_queue.run_once(
+            _expirar_bater,
+            when=segundos,
+            data={
+                "token": token,
+                "chat_id": mensagem.chat_id,
+                "message_id": mensagem.message_id,
+            },
+            name=f"bater-exp-{token}",
+        )
+
+
+async def _expirar_bater(context: ContextTypes.DEFAULT_TYPE):
+    dados = context.job.data
+    if _pendentes(context).pop(dados["token"], None) is None:
+        return
+
+    try:
+        await context.bot.edit_message_text(
+            chat_id=dados["chat_id"],
+            message_id=dados["message_id"],
+            text="⌛ Confirmação expirou — nenhum ponto foi registrado.",
+        )
+    except Exception:  # a mensagem pode já ter sido editada/apagada
+        log.debug("nao foi possivel editar a mensagem expirada", exc_info=True)
+
+
+async def confirmar_bater(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    if query.message is None or query.message.chat_id != config.TELEGRAM_CHAT_ID:
+        return
+
+    try:
+        _, acao, token = (query.data or "").split(":")
+    except ValueError:
+        return
+
+    pendentes = _pendentes(context)
+    dados = pendentes.pop(token, None)
+    if dados is None or datetime.datetime.now(datetime.timezone.utc) > dados["expira"]:
+        await _editar(query, "⌛ Confirmação expirada — nenhum ponto foi registrado.")
+        return
+
+    if acao == "no":
+        await _editar(query, "❌ Batida cancelada — nenhum ponto foi registrado.")
+        return
+
+    await _editar(query, "Executando batida...")
     try:
         resultado = await executar_batida()
     except Exception as e:  # noqa: BLE001 — qualquer erro vira Falha notificada
         resultado = f"falha: {e}"
 
-    hora = datetime.datetime.now().strftime("%H:%M")
+    hora = db_module.agora().strftime("%H:%M")
     if resultado.startswith("sucesso"):
         msg = f"✅ Ponto registrado às {hora} — {resultado}"
     else:
         msg = f"❌ Falha ao registrar às {hora} — {resultado}"
-    await update.message.reply_text(msg)
+    await _editar(query, msg)
+
+
+async def _editar(query, texto: str):
+    try:
+        await query.edit_message_text(texto)
+    except Exception:  # mensagem ja editada ou muito antiga
+        log.debug("nao foi possivel editar a mensagem da confirmacao", exc_info=True)
 
 
 async def comando_ajuda(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _autorizado(update):
         return
+    segundos = config.BATER_CONFIRMACAO_SEGUNDOS
     await update.message.reply_text(
         "🕐 ponto-bot\n\n"
         "/agendar — cria as 4 batidas de hoje: Entrada, Saída Almoço, Retorno e Saída\n"
-        "/bater — registra um ponto agora (real)\n"
+        f"/bater — pede confirmação em {segundos}s e registra um ponto\n"
         "/status — mostra as batidas de hoje e o estado de cada uma\n"
         "/cancelar — cancela as batidas pendentes de hoje\n"
         "/ping — testa se o bot está online\n"

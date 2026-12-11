@@ -42,6 +42,10 @@ class Config:
     CHANNEL: str | None = os.environ.get("PLAYWRIGHT_CHANNEL", "chrome") or None
     # Executa o fluxo do scheduler com o POST de registro bloqueado.
     SCHEDULER_DRY_RUN: bool = _flag("SCHEDULER_DRY_RUN", "0")
+    # Janela de confirmação do /bater antes de descartar o pedido.
+    BATER_CONFIRMACAO_SEGUNDOS: int = int(
+        os.environ.get("BATER_CONFIRMACAO_SEGUNDOS", "30")
+    )
 
 
 config = Config()
