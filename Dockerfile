@@ -5,16 +5,13 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers \
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libnss3 libnspr4 libatk-bridge2.0-0 libdrm2 libxkbcommon0 \
-    libgbm1 libasound2 libxshmfence1 libxcomposite1 libxdamage1 \
-    libxrandr2 libpango-1.0-0 libcairo2 libcups2 \
-    && rm -rf /var/lib/apt/lists/*
-
+# install --with-deps instala as libs de sistema que o Chromium precisa
+# (a lista manual esquecia libxfixes3 e o browser nao subia no ARM64).
 COPY pyproject.toml .
-RUN pip install --no-cache-dir . && \
-    python -m playwright install chromium && \
-    rm -rf /root/.cache
+RUN apt-get update \
+    && pip install --no-cache-dir . \
+    && python -m playwright install --with-deps chromium \
+    && rm -rf /root/.cache /var/lib/apt/lists/*
 
 COPY ponto_bot/ /app/ponto_bot/
 

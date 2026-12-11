@@ -4,6 +4,33 @@ from ponto_bot.config import config
 
 _bot: Bot | None = None
 
+LIMITE_TELEGRAM = 3900
+
+
+def truncar(texto: str, limite: int = LIMITE_TELEGRAM) -> str:
+    if len(texto) <= limite:
+        return texto
+    return texto[: limite - 20].rstrip() + "\n… (truncado)"
+
+
+def resumir_erro(erro) -> str:
+    """Resume uma exceção longa (ex.: log do Chromium) para caber no Telegram."""
+    texto = str(erro)
+    linhas = [linha.strip() for linha in texto.splitlines() if linha.strip()]
+    if not linhas:
+        return "erro sem detalhes"
+
+    resumo = [linhas[0]]
+    for linha in linhas:
+        if (
+            "error while loading shared libraries" in linha
+            or "cannot open shared object" in linha
+        ):
+            resumo.append(linha)
+            break
+
+    return truncar(" | ".join(dict.fromkeys(resumo)), 600)
+
 
 async def start():
     global _bot
@@ -15,7 +42,7 @@ async def start():
 async def send(message: str):
     if _bot is None:
         raise RuntimeError("notifier nao iniciado")
-    await _bot.send_message(chat_id=config.TELEGRAM_CHAT_ID, text=message)
+    await _bot.send_message(chat_id=config.TELEGRAM_CHAT_ID, text=truncar(message))
 
 
 def _nome(tipo: str) -> str:
@@ -57,7 +84,7 @@ def construir_mensagem_execucao(tipo: str, horario: str, resultado: str) -> str:
         return f"✅ {nome} registrada às {horario}"
     if resultado.startswith("dry-run"):
         return f"🧪 [dry-run] {nome} — {horario}: fluxo ok, ponto não registrado"
-    return f"❌ Falha ao registrar {nome}: {resultado}"
+    return f"❌ Falha ao registrar {nome}: {resumir_erro(resultado)}"
 
 
 def construir_mensagem_perdida(batidas: list[dict]) -> str:
