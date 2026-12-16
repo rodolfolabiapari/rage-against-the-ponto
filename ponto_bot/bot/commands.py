@@ -7,8 +7,10 @@ from telegram.ext import ContextTypes
 
 from ponto_bot import db as db_module
 from ponto_bot.config import config
+from ponto_bot.notifier import notify
 from ponto_bot.notifier.notify import (
     construir_mensagem_execucao,
+    construir_mensagem_lembrete_agendamento,
     resumir_erro,
     truncar,
 )
@@ -188,6 +190,65 @@ async def comando_ping(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _autorizado(update):
         return
     await update.message.reply_text("pong")
+
+
+async def enviar_lembrete_agendamento(context: ContextTypes.DEFAULT_TYPE):
+    """Callback do job diário: pergunta se o usuário quer agendar hoje."""
+    if not config.LEMBRETE_AGENDAR_HABILITADO:
+        return
+
+    if context.application.bot_data.get("engine") is None:
+        return
+
+    hoje = db_module.hoje()
+    if await db_module.tem_agendamento_hoje(hoje):
+        return
+
+    await notify.send(
+        construir_mensagem_lembrete_agendamento(),
+        silent=True,
+        reply_markup=InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton(
+                        "Agendar agora", callback_data=f"lembrete:agendar:{hoje}"
+                    ),
+                    InlineKeyboardButton(
+                        "Hoje não", callback_data=f"lembrete:nao:{hoje}"
+                    ),
+                ]
+            ]
+        ),
+    )
+
+
+async def lembrete_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    if query.message is None or query.message.chat_id != config.TELEGRAM_CHAT_ID:
+        return
+
+    try:
+        _, acao, data = (query.data or "").split(":")
+    except ValueError:
+        return
+
+    if data != db_module.hoje():
+        await _editar(query, "⌛ Lembrete antigo — peça um novo.")
+        return
+
+    engine = context.bot_data["engine"]
+    if acao == "nao":
+        await _editar(query, "Ok, sem agendamento hoje. 👍")
+        return
+
+    if acao != "agendar":
+        return
+
+    await _editar(query, "Agendando...")
+    msg = await engine.agendar()
+    await _editar(query, msg)
 
 
 async def executar_batida_wrapper(batida: dict, db, notifier):

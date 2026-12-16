@@ -1,4 +1,4 @@
-from telegram import Bot
+from telegram import Bot, InlineKeyboardMarkup
 
 from ponto_bot.config import config
 
@@ -39,10 +39,20 @@ async def start():
     return me
 
 
-async def send(message: str):
+async def send(
+    message: str,
+    *,
+    silent: bool = False,
+    reply_markup: InlineKeyboardMarkup | None = None,
+):
     if _bot is None:
         raise RuntimeError("notifier nao iniciado")
-    await _bot.send_message(chat_id=config.TELEGRAM_CHAT_ID, text=truncar(message))
+    await _bot.send_message(
+        chat_id=config.TELEGRAM_CHAT_ID,
+        text=truncar(message),
+        disable_notification=silent,
+        reply_markup=reply_markup,
+    )
 
 
 def _nome(tipo: str) -> str:
@@ -101,3 +111,14 @@ def construir_mensagem_cancelamento(batidas: list[dict]) -> str:
         return "Nenhuma batida pendente para cancelar."
     linhas = [f"  ❌ {_nome(b['tipo'])} — {b['horario_agendado']}" for b in batidas]
     return "Agendamentos cancelados:\n" + "\n".join(linhas)
+
+
+def construir_mensagem_lembrete_agendamento() -> str:
+    return "🔔 Bom dia! Quer que eu agende as batidas de hoje?"
+
+
+def construir_mensagem_aviso(tipo: str, horario: str, minutos: int) -> str:
+    nome = _nome(tipo)
+    if minutos <= 0:
+        return f"⏰ Vou bater {nome} às {horario}."
+    return f"⏰ Em {minutos} min vou bater {nome} às {horario}."

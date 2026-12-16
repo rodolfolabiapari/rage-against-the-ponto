@@ -41,6 +41,14 @@ _Avoid_: erro, exceção
 Batida cujo horário agendado passou sem Execução — container offline ou horário já vencido no momento do Agendamento. É ignorada permanentemente; o usuário é notificado para resolver manualmente na plataforma.
 _Avoid_: missed, pulada
 
+**Lembrete**:
+Mensagem diária (dias e hora configuráveis) perguntando se o usuário quer criar o Agendamento do dia. Silenciosa, com botões "Agendar agora" e "Hoje não". Não envia se já houver Agendamento ativo.
+_Avoid_: reminder, alerta
+
+**Aviso**:
+Mensagem silenciosa enviada `AVISO_ANTECEDENCIA_MIN` minutos antes de uma Batida, com o horário exato sorteado no Agendamento. Se a Batida estiver mais perto que isso, é enviada imediatamente.
+_Avoid_: alerta, notificação
+
 ## Relationships
 
 - Agendamento cria 4 Batidas (Entrada, Saída Almoço, Retorno Almoço, Saída)
@@ -49,3 +57,5 @@ _Avoid_: missed, pulada
 - Jornada = Saída − Entrada − Intervalo, com mínimo de 8h
 - Execução de uma Batida resulta em Sucesso, Falha, ou Batida Perdida
 - Cancelamento remove todas as Batidas pendentes do Agendamento atual
+- Lembrete oferece criar o Agendamento do dia
+- Aviso antecede uma Batida e é cancelado junto com ela

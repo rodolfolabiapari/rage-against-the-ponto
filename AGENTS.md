@@ -29,6 +29,9 @@ These are non-obvious and easy to get wrong:
 6. **Terminal state, not the photo modal** — after clicking "Registrar", wait for a terminal state (success/error toast, auth modal, photo modal, CPF form) or timeout. Never wait for `.modal-captura-foto`: it only appears when the account requires a photo, and waiting for it hangs for 30 s.
 7. **Jornada minimum** — Jornada = Saída − Entrada − Intervalo must be ≥ `JORNADA_MIN` (480 min). If the draw falls short, push the Saída to the minimum that closes the Jornada and notify. Never silently accept a short day.
 8. **`/bater` confirms first** — it only executes after the inline Confirmar button within `BATER_CONFIRMACAO_SEGUNDOS` (30 s). No click means no punch. Scheduled Batidas do not ask for confirmation.
+9. **Aviso 15 min per Batida** — every pending Batida schedules a separate notice task `AVISO_ANTECEDENCIA_MIN` minutes ahead. If the Batida is less than that away when (re)scheduled, the notice goes out immediately. It only sends if the Batida is still `pendente`. `/cancelar` cancels the notices too.
+10. **Daily reminder** — `job_queue.run_daily` at `LEMBRETE_AGENDAR_HORARIO` on `LEMBRETE_AGENDAR_DIAS` (PTB maps `0=Sun..6=Sat`). It is suppressed when an Agendamento is already active for the day.
+11. **Notices are silent** — reminder and Aviso use `disable_notification=True`. Execution, Falha, Perdida and cancelamento keep sound.
 
 ## Project structure
 
@@ -58,6 +61,11 @@ VARIACAO_ENTRADA, VARIACAO_SAIDA_ALMOCO, VARIACAO_SAIDA  # minutes
 ALMOCO_MIN, ALMOCO_MAX            # lunch duration range (minutes)
 JORNADA_MIN                       # minimum worked minutes (480 = 8h)
 SCHEDULER_DRY_RUN                 # optional: 1 blocks the punch POST in scheduled Batidas
+LEMBRETE_AGENDAR_HABILITADO       # optional: 1 enables the daily reminder
+LEMBRETE_AGENDAR_HORA             # optional: HH:MM (default 08:30)
+LEMBRETE_AGENDAR_DIAS             # optional: 0=Sun..6=Sat (default 1,2,3,4,5)
+AVISOS_HABILITADOS                # optional: 1 enables the pre-Batida notice
+AVISO_ANTECEDENCIA_MIN            # optional: minutes before (default 15)
 TZ=America/Sao_Paulo
 ```
 
@@ -77,6 +85,8 @@ Timezone is handled by setting `TZ` on the container, not by converting in code.
 ## Notifications
 
 Every state change sends a Telegram message: Agendamento created, Batida executed, Falha (login or site), Agendamento cancelled, Batida Perdida, dry-run simulation, Jornada adjustment, container startup.
+
+Two notices are proactive and silent: the daily reminder (weekdays 08:30, asking whether to Agendar, with inline buttons) and the Aviso 15 min before each Batida (with the exact drawn time).
 
 ## Persistence
 

@@ -106,6 +106,24 @@ Exemplo: `ENTRADA=08:55` + `VARIACAO_ENTRADA=3` → a Entrada será registrada e
 
 `TZ=America/Sao_Paulo` — o container respeita essa variável.
 
+### Lembretes e avisos
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `LEMBRETE_AGENDAR_HABILITADO` | `1` | Liga/desliga o lembrete diário |
+| `LEMBRETE_AGENDAR_HORA` | `08:30` | Horário do lembrete (fuso `TZ`) |
+| `LEMBRETE_AGENDAR_DIAS` | `1,2,3,4,5` | Dias do lembrete, `0=domingo .. 6=sábado` |
+| `AVISOS_HABILITADOS` | `1` | Liga/desliga o aviso de 15 min antes de cada Batida |
+| `AVISO_ANTECEDENCIA_MIN` | `15` | Minutos de antecedência do aviso |
+
+- O lembrete só envia se **não** houver Agendamento ativo no dia; tem botões
+  **Agendar agora** e **Hoje não**.
+- O aviso usa o horário exato sorteado no Agendamento. Se a Batida estiver a
+  menos de 15 min quando for (re)agendada, o aviso sai na hora.
+- Ambos são silenciosos (`disable_notification`). Os demais eventos continuam
+  com som.
+- `/cancelar` cancela também os avisos das Batidas canceladas.
+
 ## Execução local
 
 ```bash
@@ -191,6 +209,8 @@ docker run -d --restart unless-stopped --env-file .env -v ./data:/data --name po
 | Falha | ❌ Falha ao registrar: ... |
 | Batida perdida | ⚠️ Container ficou offline e perdeu batidas |
 | `/cancelar` | ❌ Agendamentos cancelados |
+| Lembrete diário (seg-sex, 08:30) | 🔔 Quer agendar as batidas de hoje? — com botões, silencioso |
+| Aviso de Batida (15 min antes) | ⏰ Em 15 min vou bater a Entrada às 08:55 — silencioso |
 
 ## Solução de problemas
 
@@ -234,6 +254,9 @@ O projeto não possui testes automatizados (v2). Para validar o módulo browser 
 - **Jornada mínima**: se o sorteio não fechar 8h, a Saída é empurrada para o mínimo e o usuário é avisado.
 - **SQLite**: apenas batidas pendentes são persistidas. Histórico (Grafana) é v2.
 - **Agendamento**: `asyncio.create_task` + `asyncio.sleep`. Sem biblioteca externa de scheduler.
+- **Aviso 15 min**: cada Batida agenda uma task de aviso separada; antes de enviar, confere que a Batida segue `pendente`.
+- **Lembrete diário**: `job_queue.run_daily` do Telegram, com dias e hora configuráveis e fuso `TZ`.
+- **Notificações silenciosas**: lembrete e aviso usam `disable_notification=True`.
 
 ## CI/CD
 
