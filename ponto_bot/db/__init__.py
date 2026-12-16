@@ -1,4 +1,5 @@
 from ponto_bot.db.database import (
+    TZ,
     init_db,
     criar_agendamento,
     listar_batidas,
