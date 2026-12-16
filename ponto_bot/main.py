@@ -17,7 +17,9 @@ from ponto_bot.bot.commands import (
     comando_bater,
     comando_ping,
     confirmar_bater,
+    enviar_lembrete_agendamento,
     executar_batida_wrapper,
+    lembrete_callback,
 )
 
 logging.basicConfig(
@@ -57,6 +59,20 @@ async def post_init(app: Application):
     await engine.carregar_pendentes()
     log.info("Batidas pendentes carregadas")
 
+    job_queue = app.job_queue
+    if job_queue is None:
+        log.warning(
+            "job_queue indisponivel; lembrete das %s nao sera agendado",
+            config.LEMBRETE_AGENDAR_HORARIO,
+        )
+    else:
+        job_queue.run_daily(
+            enviar_lembrete_agendamento,
+            time=config.LEMBRETE_AGENDAR_HORARIO.replace(tzinfo=db_module.TZ),
+            days=config.LEMBRETE_AGENDAR_DIAS,
+            name="lembrete-agendamento",
+        )
+
     await notify.send("🤖 Bot iniciado")
 
 
@@ -71,6 +87,9 @@ def main():
     app.add_handler(CommandHandler("agendar", comando_agendar))
     app.add_handler(CommandHandler("bater", comando_bater))
     app.add_handler(CallbackQueryHandler(confirmar_bater, pattern=r"^bater:(ok|no):"))
+    app.add_handler(
+        CallbackQueryHandler(lembrete_callback, pattern=r"^lembrete:(agendar|nao):")
+    )
     app.add_handler(CommandHandler("status", comando_status))
     app.add_handler(CommandHandler("cancelar", comando_cancelar))
     app.add_handler(CommandHandler(["help", "ajuda", "start"], comando_ajuda))

@@ -1,6 +1,7 @@
 import asyncio
 import datetime
 import logging
+import math
 import random
 from typing import Callable
 
@@ -68,6 +69,7 @@ class Engine:
         self._notifier = notifier
         self._executar_batida = executar_batida_fn
         self._tasks: dict[int, asyncio.Task] = {}
+        self._avisos: dict[int, asyncio.Task] = {}
 
     async def agendar(self) -> str:
         hoje = self._db.hoje()
@@ -91,6 +93,7 @@ class Engine:
         for b in batidas:
             if b["status"] == "pendente":
                 await self._agendar_task(b)
+                await self._agendar_aviso(b)
 
         return msg
 
@@ -110,6 +113,7 @@ class Engine:
         for b in pendentes:
             if b["status"] == "pendente" and b["horario_agendado"] > agora:
                 await self._agendar_task(b)
+                await self._agendar_aviso(b)
 
     async def cancelar(self) -> str:
         hoje = self._db.hoje()
@@ -118,16 +122,21 @@ class Engine:
             task = self._tasks.pop(b["id"], None)
             if task and not task.done():
                 task.cancel()
+            aviso = self._avisos.pop(b["id"], None)
+            if aviso and not aviso.done():
+                aviso.cancel()
 
         return self._notifier.construir_mensagem_cancelamento(canceladas)
 
-    async def _agendar_task(self, batida: dict):
-        hoje = self._db.hoje()
-        dt_str = f"{hoje} {batida['horario_agendado']}:00"
-        agora = self._db.agora()
-        alvo = datetime.datetime.strptime(dt_str, "%Y-%m-%d %H:%M:%S").replace(
-            tzinfo=agora.tzinfo
+    def _horario_batida(self, batida: dict) -> datetime.datetime:
+        dt_str = f"{batida['data']} {batida['horario_agendado']}:00"
+        return datetime.datetime.strptime(dt_str, "%Y-%m-%d %H:%M:%S").replace(
+            tzinfo=self._db.agora().tzinfo
         )
+
+    async def _agendar_task(self, batida: dict):
+        agora = self._db.agora()
+        alvo = self._horario_batida(batida)
         segundos = (alvo - agora).total_seconds()
 
         if segundos <= 0:
@@ -156,3 +165,43 @@ class Engine:
 
         task = asyncio.create_task(esperar_e_executar())
         self._tasks[batida["id"]] = task
+
+    async def _agendar_aviso(self, batida: dict):
+        if not config.AVISOS_HABILITADOS:
+            return
+
+        agora = self._db.agora()
+        alvo = self._horario_batida(batida)
+        if alvo <= agora:
+            return
+
+        alvo_aviso = alvo - datetime.timedelta(minutes=config.AVISO_ANTECEDENCIA_MIN)
+
+        async def esperar_e_aviso():
+            try:
+                segundos = (alvo_aviso - agora).total_seconds()
+                if segundos > 0:
+                    await asyncio.sleep(segundos)
+                await self._enviar_aviso(batida)
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                log.exception("falha no aviso da %s", batida["tipo"])
+            finally:
+                self._avisos.pop(batida["id"], None)
+
+        task = asyncio.create_task(esperar_e_aviso())
+        self._avisos[batida["id"]] = task
+
+    async def _enviar_aviso(self, batida: dict):
+        atual = await self._db.buscar_batida(batida["id"])
+        if atual is None or atual["status"] != "pendente":
+            return
+
+        agora = self._db.agora()
+        alvo = self._horario_batida(atual)
+        minutos = max(1, math.ceil((alvo - agora).total_seconds() / 60))
+        msg = self._notifier.construir_mensagem_aviso(
+            atual["tipo"], atual["horario_agendado"], minutos
+        )
+        await self._notifier.send(msg, silent=True)

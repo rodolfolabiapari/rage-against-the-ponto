@@ -64,6 +64,17 @@ async def tem_agendamento_hoje(data: str) -> bool:
     return row is not None
 
 
+async def buscar_batida(batida_id: int) -> dict | None:
+    async with aiosqlite.connect(config.DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            "SELECT * FROM batidas WHERE id = ?",
+            (batida_id,),
+        )
+        row = await cursor.fetchone()
+    return dict(row) if row else None
+
+
 async def atualizar_status(batida_id: int, status: str):
     async with aiosqlite.connect(config.DB_PATH) as db:
         await db.execute(

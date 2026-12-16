@@ -1,3 +1,4 @@
+import datetime
 import os
 
 from dotenv import load_dotenv
@@ -7,6 +8,31 @@ load_dotenv()
 
 def _flag(nome: str, default: str = "0") -> bool:
     return os.environ.get(nome, default).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _dias(nome: str, default: str) -> tuple[int, ...]:
+    """Dias da semana no mapeamento do PTB: 0=domingo .. 6=sabado."""
+    bruto = os.environ.get(nome, default).strip()
+    if not bruto:
+        return ()
+    valores: list[int] = []
+    for parte in bruto.split(","):
+        parte = parte.strip()
+        if not parte:
+            continue
+        valor = int(parte)
+        if not 0 <= valor <= 6:
+            raise ValueError(f"{nome}: dia invalido {valor} (0=domingo..6=sabado)")
+        valores.append(valor)
+    return tuple(valores)
+
+
+def _hora(nome: str, default: str) -> datetime.time:
+    bruto = os.environ.get(nome, default).strip()
+    hh, mm = map(int, bruto.split(":"))
+    if not (0 <= hh <= 23 and 0 <= mm <= 59):
+        raise ValueError(f"{nome}: hora invalida {bruto} (use HH:MM)")
+    return datetime.time(hour=hh, minute=mm)
 
 
 class Config:
@@ -46,6 +72,19 @@ class Config:
     BATER_CONFIRMACAO_SEGUNDOS: int = int(
         os.environ.get("BATER_CONFIRMACAO_SEGUNDOS", "30")
     )
+
+    # Lembrete diário (job_queue do Telegram) perguntando se quer agendar.
+    LEMBRETE_AGENDAR_HABILITADO: bool = _flag("LEMBRETE_AGENDAR_HABILITADO", "1")
+    LEMBRETE_AGENDAR_HORARIO: datetime.time = _hora(
+        "LEMBRETE_AGENDAR_HORA", "08:30"
+    )
+    LEMBRETE_AGENDAR_DIAS: tuple[int, ...] = _dias(
+        "LEMBRETE_AGENDAR_DIAS", "1,2,3,4,5"
+    )
+
+    # Aviso silencioso antes de cada Batida.
+    AVISOS_HABILITADOS: bool = _flag("AVISOS_HABILITADOS", "1")
+    AVISO_ANTECEDENCIA_MIN: int = int(os.environ.get("AVISO_ANTECEDENCIA_MIN", "15"))
 
 
 config = Config()
